@@ -2,11 +2,9 @@ package com.example.andriod_realrun.mock_module
 
 import android.app.Service
 import android.content.Intent
-import android.os.Binder
 import android.os.IBinder
 import android.os.RemoteCallbackList
 import android.util.Log
-import android.os.Binder.getCallingUid
 import com.example.andriod_realrun.mock_module.model.LocationPoint
 
 class LocationService : Service() {
@@ -35,14 +33,14 @@ class LocationService : Service() {
         override fun startMocking() {
             val callingUid = getCallingUid()
             _isMocking = true
-            Log.i(TAG, "startMocking called: callerUid=$callingUid, state=$_isMocking")
+            Log.i(TAG, "startMocking called: callerUid=$callingUid, state=${true}")
             notifyMockingStatusChanged(true)
         }
 
         override fun stopMocking() {
             val callingUid = getCallingUid()
             _isMocking = false
-            Log.i(TAG, "stopMocking called: callerUid=$callingUid, state=$_isMocking")
+            Log.i(TAG, "stopMocking called: callerUid=$callingUid, state=${false}")
             notifyMockingStatusChanged(false)
         }
 

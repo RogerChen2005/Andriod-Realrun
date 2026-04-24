@@ -13,8 +13,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.andriod_realrun"
-        minSdk = 33
+        applicationId = "com.cast1e.andriod_realrun"
+        minSdk = 34
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"

@@ -87,7 +87,7 @@ fun AppNavigation() {
             ) {
                 composable(Screen.Main.route) { MainScreen(routeViewModel) }
                 composable(Screen.Routes.route) { RouteManagementScreen(routeViewModel) }
-                composable(Screen.Settings.route) { SettingsScreen() }
+                composable(Screen.Settings.route) { SettingsScreen(routeViewModel) }
             }
         }
     }

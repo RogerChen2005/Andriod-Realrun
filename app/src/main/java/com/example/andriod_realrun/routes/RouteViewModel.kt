@@ -12,8 +12,9 @@ import android.os.RemoteException
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.andriod_realrun.location.ILocationUpdateListener
-import com.example.andriod_realrun.location.ILocationService
+import com.example.andriod_realrun.mock_module.ILocationUpdateListener
+import com.example.andriod_realrun.mock_module.ILocationService
+import com.example.andriod_realrun.mock_module.model.LocationPoint
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,12 +27,22 @@ import java.util.UUID
 class RouteViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val TAG = "RouteViewModel"
+        private const val DEFAULT_VELOCITY_MPS = 5.0
+        private const val DEFAULT_SPEED_WAGGLE_MPS = 1.5
+        private const val DEFAULT_POSITION_WAGGLE_METERS = 1.0
     }
 
     @SuppressLint("StaticFieldLeak")
     private val context = application.applicationContext
     private val gson = Gson()
     private val routesDir = File(context.filesDir, "routes").apply { if (!exists()) mkdirs() }
+    private val motionConfigFile = File(context.filesDir, "motion_config.json")
+
+    private data class MotionConfig(
+        val velocityMetersPerSecond: Double,
+        val speedWaggleMetersPerSecond: Double,
+        val positionWaggleMeters: Double,
+    )
 
     private val _routes = MutableStateFlow<List<RouteFile>>(emptyList())
     val routes: StateFlow<List<RouteFile>> = _routes
@@ -42,10 +53,19 @@ class RouteViewModel(application: Application) : AndroidViewModel(application) {
     private val _isMocking = MutableStateFlow(false)
     val isMocking: StateFlow<Boolean> = _isMocking
 
+    private val _velocityMetersPerSecond = MutableStateFlow(DEFAULT_VELOCITY_MPS)
+    val velocityMetersPerSecond: StateFlow<Double> = _velocityMetersPerSecond
+
+    private val _speedWaggleMetersPerSecond = MutableStateFlow(DEFAULT_SPEED_WAGGLE_MPS)
+    val speedWaggleMetersPerSecond: StateFlow<Double> = _speedWaggleMetersPerSecond
+
+    private val _positionWaggleMeters = MutableStateFlow(DEFAULT_POSITION_WAGGLE_METERS)
+    val positionWaggleMeters: StateFlow<Double> = _positionWaggleMeters
+
     private var locationService: ILocationService? = null
     private var isServiceBound = false
     private val locationUpdateListener = object : ILocationUpdateListener.Stub() {
-        override fun onRouteUpdated(points: MutableList<com.example.andriod_realrun.location.LocationPoint>?) {
+        override fun onRouteUpdated(points: MutableList<LocationPoint>?) {
             Log.i(TAG, "Service callback onRouteUpdated: pointCount=${points?.size ?: 0}")
         }
 
@@ -79,6 +99,7 @@ class RouteViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        loadMotionConfigFromFile()
         loadRoutes()
         bindLocationService()
     }
@@ -172,6 +193,21 @@ class RouteViewModel(application: Application) : AndroidViewModel(application) {
         Log.i(TAG, "selectRoute: name=${routeFile.route.name}, points=${routeFile.route.points.size}")
     }
 
+    fun updateVelocityMetersPerSecond(value: Double) {
+        _velocityMetersPerSecond.value = value.coerceAtLeast(0.0)
+        saveMotionConfigToFile()
+    }
+
+    fun updateSpeedWaggleMetersPerSecond(value: Double) {
+        _speedWaggleMetersPerSecond.value = value.coerceAtLeast(0.0)
+        saveMotionConfigToFile()
+    }
+
+    fun updatePositionWaggleMeters(value: Double) {
+        _positionWaggleMeters.value = value.coerceAtLeast(0.0)
+        saveMotionConfigToFile()
+    }
+
     fun toggleMocking() {
         Log.i(
             TAG,
@@ -195,6 +231,12 @@ class RouteViewModel(application: Application) : AndroidViewModel(application) {
 
         try {
             Log.i(TAG, "startMocking: route=${routeFile.route.name}, points=${routeFile.route.points.size}")
+            // One-way push from app to backend on each start.
+            service.setMotionConfig(
+                _velocityMetersPerSecond.value,
+                _speedWaggleMetersPerSecond.value,
+                _positionWaggleMeters.value
+            )
             service.setRoute(routeFile.route.points.toMutableList())
             service.startMocking()
             _isMocking.value = service.isMocking()
@@ -218,6 +260,49 @@ class RouteViewModel(application: Application) : AndroidViewModel(application) {
             Log.i(TAG, "stopMocking done: serviceState=${_isMocking.value}")
         } catch (e: Exception) {
             Log.e(TAG, "stopMocking failed", e)
+        }
+    }
+
+    private fun loadMotionConfigFromFile() {
+        val defaultConfig = MotionConfig(
+            velocityMetersPerSecond = DEFAULT_VELOCITY_MPS,
+            speedWaggleMetersPerSecond = DEFAULT_SPEED_WAGGLE_MPS,
+            positionWaggleMeters = DEFAULT_POSITION_WAGGLE_METERS,
+        )
+
+        val config = try {
+            if (!motionConfigFile.exists()) {
+                saveMotionConfigToFile(defaultConfig)
+                defaultConfig
+            } else {
+                val parsed = gson.fromJson(motionConfigFile.readText(), MotionConfig::class.java)
+                if (parsed == null) defaultConfig else parsed
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "loadMotionConfigFromFile failed, using defaults", e)
+            defaultConfig
+        }
+
+        _velocityMetersPerSecond.value = config.velocityMetersPerSecond.coerceAtLeast(0.0)
+        _speedWaggleMetersPerSecond.value = config.speedWaggleMetersPerSecond.coerceAtLeast(0.0)
+        _positionWaggleMeters.value = config.positionWaggleMeters.coerceAtLeast(0.0)
+    }
+
+    private fun saveMotionConfigToFile() {
+        saveMotionConfigToFile(
+            MotionConfig(
+                velocityMetersPerSecond = _velocityMetersPerSecond.value,
+                speedWaggleMetersPerSecond = _speedWaggleMetersPerSecond.value,
+                positionWaggleMeters = _positionWaggleMeters.value,
+            )
+        )
+    }
+
+    private fun saveMotionConfigToFile(config: MotionConfig) {
+        try {
+            motionConfigFile.writeText(gson.toJson(config))
+        } catch (e: Exception) {
+            Log.e(TAG, "saveMotionConfigToFile failed", e)
         }
     }
 }

@@ -1,4 +1,4 @@
-package com.example.andriod_realrun.location
+package com.example.andriod_realrun.mock_module
 
 import android.app.Service
 import android.content.Intent
@@ -6,56 +6,84 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.RemoteCallbackList
 import android.util.Log
+import android.os.Binder.getCallingUid
+import com.example.andriod_realrun.mock_module.model.LocationPoint
 
 class LocationService : Service() {
     companion object {
         private const val TAG = "LocationService"
+        private const val DEFAULT_VELOCITY_MPS = 5.0
+        private const val DEFAULT_SPEED_WAGGLE_MPS = 1.5
+        private const val DEFAULT_POSITION_WAGGLE_METERS = 1.0
     }
 
     private var _isMocking = false
     private var routePoints: List<LocationPoint> = emptyList()
+    private var _velocityMetersPerSecond: Double = DEFAULT_VELOCITY_MPS
+    private var _speedWaggleMetersPerSecond: Double = DEFAULT_SPEED_WAGGLE_MPS
+    private var _positionWaggleMeters: Double = DEFAULT_POSITION_WAGGLE_METERS
     private val listeners = RemoteCallbackList<ILocationUpdateListener>()
 
     private val binder = object : ILocationService.Stub() {
         override fun setRoute(points: MutableList<LocationPoint>?) {
+            val callingUid = getCallingUid()
             routePoints = points ?: emptyList()
-            Log.i(TAG, "setRoute called: callerUid=${Binder.getCallingUid()}, pointCount=${routePoints.size}")
+            Log.i(TAG, "setRoute called: callerUid=$callingUid, pointCount=${routePoints.size}")
             notifyRouteUpdated(routePoints)
         }
 
         override fun startMocking() {
+            val callingUid = getCallingUid()
             _isMocking = true
-            Log.i(TAG, "startMocking called: callerUid=${Binder.getCallingUid()}, state=$_isMocking")
+            Log.i(TAG, "startMocking called: callerUid=$callingUid, state=$_isMocking")
             notifyMockingStatusChanged(true)
         }
 
         override fun stopMocking() {
+            val callingUid = getCallingUid()
             _isMocking = false
-            Log.i(TAG, "stopMocking called: callerUid=${Binder.getCallingUid()}, state=$_isMocking")
+            Log.i(TAG, "stopMocking called: callerUid=$callingUid, state=$_isMocking")
             notifyMockingStatusChanged(false)
         }
 
+        override fun setMotionConfig(
+            velocityMetersPerSecond: Double,
+            speedWaggleMetersPerSecond: Double,
+            positionWaggleMeters: Double
+        ) {
+            val callingUid = getCallingUid()
+            _velocityMetersPerSecond = velocityMetersPerSecond.coerceAtLeast(0.0)
+            _speedWaggleMetersPerSecond = speedWaggleMetersPerSecond.coerceAtLeast(0.0)
+            _positionWaggleMeters = positionWaggleMeters.coerceAtLeast(0.0)
+            Log.i(
+                TAG,
+                "setMotionConfig called: callerUid=$callingUid, velocity=$_velocityMetersPerSecond, speedWaggle=$_speedWaggleMetersPerSecond, positionWaggle=$_positionWaggleMeters"
+            )
+        }
+
         override fun isMocking(): Boolean {
-            Log.d(TAG, "isMocking called: callerUid=${Binder.getCallingUid()}, state=$_isMocking")
+            val callingUid = getCallingUid()
+            Log.d(TAG, "isMocking called: callerUid=$callingUid, state=$_isMocking")
             return _isMocking
         }
 
         override fun getRoute(): MutableList<LocationPoint> {
-            Log.d(TAG, "getRoute called: callerUid=${Binder.getCallingUid()}, pointCount=${routePoints.size}")
+            val callingUid = getCallingUid()
+            Log.d(TAG, "getRoute called: callerUid=$callingUid, pointCount=${routePoints.size}")
             return routePoints.toMutableList()
         }
 
+        override fun getVelocityMetersPerSecond(): Double = _velocityMetersPerSecond
+
+        override fun getSpeedWaggleMetersPerSecond(): Double = _speedWaggleMetersPerSecond
+
+        override fun getPositionWaggleMeters(): Double = _positionWaggleMeters
+
         override fun registerListener(listener: ILocationUpdateListener?) {
             if (listener != null) {
+                val callingUid = getCallingUid()
                 listeners.register(listener)
-                Log.i(TAG, "registerListener called: callerUid=${Binder.getCallingUid()}")
-                // Send current state to the new listener
-                try {
-                    listener.onMockingStatusChanged(isMocking)
-                    listener.onRouteUpdated(routePoints)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error initial notify", e)
-                }
+                Log.i(TAG, "registerListener called: callerUid=$callingUid")
             } else {
                 Log.w(TAG, "registerListener called with null listener")
             }
@@ -63,8 +91,9 @@ class LocationService : Service() {
 
         override fun unregisterListener(listener: ILocationUpdateListener?) {
             if (listener != null) {
+                val callingUid = getCallingUid()
                 listeners.unregister(listener)
-                Log.i(TAG, "unregisterListener called: callerUid=${Binder.getCallingUid()}")
+                Log.i(TAG, "unregisterListener called: callerUid=$callingUid")
             } else {
                 Log.w(TAG, "unregisterListener called with null listener")
             }
@@ -112,4 +141,5 @@ class LocationService : Service() {
         }
         listeners.finishBroadcast()
     }
+
 }

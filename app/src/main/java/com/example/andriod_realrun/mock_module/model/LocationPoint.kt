@@ -1,7 +1,6 @@
-package com.example.andriod_realrun.location
+package com.example.andriod_realrun.mock_module.model
 
 import android.os.Parcel
-
 import android.os.Parcelable
 
 class LocationPoint() : Parcelable {

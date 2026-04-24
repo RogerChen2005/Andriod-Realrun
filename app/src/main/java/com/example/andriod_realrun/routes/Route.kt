@@ -1,6 +1,6 @@
 package com.example.andriod_realrun.routes
 
-import com.example.andriod_realrun.location.LocationPoint
+import com.example.andriod_realrun.mock_module.model.LocationPoint
 
 data class Route(
     val name: String,

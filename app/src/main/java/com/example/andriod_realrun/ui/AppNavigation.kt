@@ -4,44 +4,34 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.andriod_realrun.routes.RouteViewModel
 import com.example.andriod_realrun.ui.main.MainScreen
+import com.example.andriod_realrun.ui.routes.RouteManagementScreen
 import com.example.andriod_realrun.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
     object Main : Screen("main", "Main", Icons.Default.Home)
+    object Routes : Screen("routes", "Manage Routes", Icons.AutoMirrored.Filled.List)
     object Settings : Screen("settings", "Settings", Icons.Default.Settings)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@Preview
 fun AppNavigation() {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -49,7 +39,9 @@ fun AppNavigation() {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    val screens = listOf(Screen.Main, Screen.Settings)
+    val routeViewModel: RouteViewModel = viewModel()
+
+    val screens = listOf(Screen.Main, Screen.Routes, Screen.Settings)
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -93,7 +85,8 @@ fun AppNavigation() {
                 startDestination = Screen.Main.route,
                 modifier = Modifier.padding(innerPadding)
             ) {
-                composable(Screen.Main.route) { MainScreen() }
+                composable(Screen.Main.route) { MainScreen(routeViewModel) }
+                composable(Screen.Routes.route) { RouteManagementScreen(routeViewModel) }
                 composable(Screen.Settings.route) { SettingsScreen() }
             }
         }

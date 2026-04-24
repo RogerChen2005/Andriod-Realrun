@@ -11,21 +11,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.andriod_realrun.routes.RouteViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen() {
-    var selectedFileUri by remember { mutableStateOf<Uri?>(null) }
-    var selectedRoute by remember { mutableStateOf("") }
-    var isRunning by remember { mutableStateOf(false) }
+fun MainScreen(viewModel: RouteViewModel) {
+    val routes by viewModel.routes.collectAsState()
+    val selectedRouteFile by viewModel.selectedRouteFile.collectAsState()
+    val isMocking by viewModel.isMocking.collectAsState()
     var expanded by remember { mutableStateOf(false) }
-
-    val routes = listOf("Route A", "Route B", "Route C")
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        selectedFileUri = uri
+        uri?.let { viewModel.addRoute(it) }
     }
 
     Column(
@@ -35,12 +34,12 @@ fun MainScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        // File Selection
+        // File Selection (Add new)
         OutlinedButton(
-            onClick = { filePickerLauncher.launch("*/*") },
+            onClick = { filePickerLauncher.launch("application/json") },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(selectedFileUri?.path ?: "Select Route File")
+            Text("Import New Route JSON")
         }
 
         // Route Selection
@@ -50,10 +49,10 @@ fun MainScreen() {
             modifier = Modifier.fillMaxWidth()
         ) {
             OutlinedTextField(
-                value = selectedRoute,
+                value = selectedRouteFile?.route?.name ?: "Select a Route",
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Select Route") },
+                label = { Text("Active Route") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
@@ -62,11 +61,11 @@ fun MainScreen() {
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
-                routes.forEach { route ->
+                routes.forEach { routeFile ->
                     DropdownMenuItem(
-                        text = { Text(route) },
+                        text = { Text(routeFile.route.name) },
                         onClick = {
-                            selectedRoute = route
+                            viewModel.selectRoute(routeFile)
                             expanded = false
                         }
                     )
@@ -78,15 +77,16 @@ fun MainScreen() {
 
         // Big Circle Start/Stop Button
         Button(
-            onClick = { isRunning = !isRunning },
+            onClick = { viewModel.toggleMocking() },
             shape = CircleShape,
+            enabled = selectedRouteFile != null,
             modifier = Modifier.size(200.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (isRunning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                containerColor = if (isMocking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )
         ) {
             Text(
-                text = if (isRunning) "STOP" else "START",
+                text = if (isMocking) "STOP" else "START",
                 fontSize = 32.sp
             )
         }
